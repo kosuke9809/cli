@@ -9,7 +9,9 @@ import (
 )
 
 const (
-	gitAuthRE = `-c credential(?:\..+)?\.helper= -c credential(?:\..+)?\.helper=!"[^"]+" auth git-credential `
+	// gh no longer injects itself as a git credential helper (git uses Git Credential Manager), so authenticated git
+	// commands carry no extra arguments.
+	gitAuthRE = ``
 )
 
 type T interface {

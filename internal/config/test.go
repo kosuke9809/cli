@@ -50,7 +50,8 @@ func NewMockConfigFromString(cfgString string) *ghmock.ConfigMock {
 	}
 	mock.AuthenticationFunc = func() gh.AuthConfig {
 		return &AuthConfig{
-			cfg: c,
+			cfg:         c,
+			legacyStore: true,
 			// Neutralize the cross-process lock and disk reload so tests never take a real filesystem lock or read
 			// from disk.
 			acquireRefreshLock: func(ctx context.Context, path string) (func(), error) {
@@ -158,7 +159,8 @@ func NewIsolatedTestConfig(t *testing.T, cfgString string) (*cfg, func(io.Writer
 	c := ghConfig.ReadFromString(cfgString)
 	cfg := cfg{cfg: c}
 	cfg.auth = &AuthConfig{
-		cfg: c,
+		cfg:         c,
+		legacyStore: true,
 		// Neutralize the cross-process lock so tests never take a real filesystem lock.
 		acquireRefreshLock: func(ctx context.Context, path string) (func(), error) {
 			return func() {}, nil

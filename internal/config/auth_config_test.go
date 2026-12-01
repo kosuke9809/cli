@@ -18,7 +18,8 @@ func newTestAuthConfig(t *testing.T) *AuthConfig {
 	cfg, _ := NewIsolatedTestConfig(t, "")
 	// Neutralize the cross-process lock and disk reload so tests never take a real filesystem lock or read from disk.
 	return &AuthConfig{
-		cfg: cfg.cfg,
+		cfg:         cfg.cfg,
+		legacyStore: true,
 		acquireRefreshLock: func(ctx context.Context, path string) (func(), error) {
 			return func() {}, nil
 		},

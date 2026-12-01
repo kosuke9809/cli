@@ -13,6 +13,7 @@ import (
 	"github.com/MakeNowJust/heredoc"
 	"github.com/cli/cli/v2/api"
 	"github.com/cli/cli/v2/internal/config"
+	"github.com/cli/cli/v2/internal/credential/gcm"
 	"github.com/cli/cli/v2/internal/gh"
 	"github.com/cli/cli/v2/internal/text"
 	"github.com/cli/cli/v2/pkg/cmd/auth/shared"
@@ -237,19 +238,17 @@ func NewCmdStatus(f *cmdutil.Factory, runF func(*StatusOptions) error) *cobra.Co
 			# Display authentication status for the active account on a specific host
 			$ gh auth status --active --hostname github.example.com
 			
-			# Display tokens in plain text
-			$ gh auth status --show-token
-
 			# Format authentication status as JSON
 			$ gh auth status --json hosts
-
-			# Include plain text token in JSON output
-			$ gh auth status --json hosts --show-token
 
 			# Format hosts as a flat JSON array
 			$ gh auth status --json hosts --jq '.hosts | add'
 		`),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if opts.ShowToken {
+				return cmdutil.FlagErrorf("--show-token is disabled: credentials are managed by Git Credential Manager")
+			}
+
 			if runF != nil {
 				return runF(opts)
 			}
@@ -259,7 +258,7 @@ func NewCmdStatus(f *cmdutil.Factory, runF func(*StatusOptions) error) *cobra.Co
 	}
 
 	cmd.Flags().StringVarP(&opts.Hostname, "hostname", "h", "", "Check only a specific hostname's auth status")
-	cmd.Flags().BoolVarP(&opts.ShowToken, "show-token", "t", false, "Display the auth token")
+	cmd.Flags().BoolVarP(&opts.ShowToken, "show-token", "t", false, "Disabled: credentials are managed by Git Credential Manager")
 	cmd.Flags().BoolVarP(&opts.Active, "active", "a", false, "Display the active account only")
 	cmd.Flags().BoolVar(&opts.NoRefresh, "no-refresh", false, "Do not automatically refresh expired tokens")
 
@@ -530,7 +529,9 @@ func buildEntry(httpClient *http.Client, opts buildEntryOptions) authEntry {
 }
 
 func authTokenWriteable(src string) bool {
-	return !strings.HasSuffix(src, "_TOKEN")
+	// Git Credential Manager credentials are not managed by gh, so the login is fetched from the API and no gh login
+	// instructions are offered.
+	return src != gcm.SourceName && !strings.HasSuffix(src, "_TOKEN")
 }
 
 // resolveCredential returns the credential gh should present for the host and optional user (an empty username means the

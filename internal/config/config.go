@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/cli/cli/v2/internal/credential/gcm"
 	"github.com/cli/cli/v2/internal/gh"
 	"github.com/cli/cli/v2/internal/gh/ghtelemetry"
 	"github.com/cli/cli/v2/internal/keyring"
@@ -283,6 +284,13 @@ type AuthConfig struct {
 	// telemetryCommand is the command path reported with token refresh attempts. It is stored atomically because a
 	// background goroutine, such as the update check, may refresh a token while the command is still being resolved.
 	telemetryCommand atomic.Pointer[string]
+	// legacyStore restores upstream gh's credential resolution from environment variables, the config file, and the
+	// keyring. It exists only so upstream tests of that storage keep running and is set solely by the test
+	// constructors. The zero value, used in production, resolves credentials only from Git Credential Manager.
+	legacyStore bool
+	// credentials is the Git Credential Manager provider. It is nil in production, where the process-wide provider is
+	// used. Tests set it to avoid running GCM.
+	credentials *gcm.Provider
 }
 
 // Warnings returns the deduplicated warnings recorded so far in this process, such as a skipped token refresh, in the
@@ -342,6 +350,10 @@ func (c *AuthConfig) ActiveToken(hostname string) gh.Credential {
 		token, source := c.tokenOverride(hostname)
 		return gh.Credential{Source: source, Token: token}
 	}
+	if !c.legacyStore {
+		cred, _ := c.gcmCredential(hostname)
+		return cred
+	}
 
 	token, source := ghauth.TokenFromEnvOrConfig(hostname)
 	if token != "" {
@@ -375,6 +387,11 @@ func (c *AuthConfig) ActiveToken(hostname string) gh.Credential {
 // access token is expiring, renews and persists it, returning the credential to use and the refresh outcome.
 // Non-refreshable credentials are returned unchanged with RefreshStatusInapplicable.
 func (c *AuthConfig) ActiveTokenWithRefresh(hostname string) (gh.Credential, gh.RefreshStatus, error) {
+	if c.tokenOverride == nil && !c.legacyStore {
+		// GCM owns expiry and renewal. The error explains a missing credential, such as an unapproved host.
+		cred, err := c.gcmCredential(hostname)
+		return cred, gh.RefreshStatusInapplicable, err
+	}
 	credential := c.ActiveToken(hostname)
 	if !credential.IsRefreshable() {
 		return credential, gh.RefreshStatusInapplicable, nil
@@ -386,6 +403,20 @@ func (c *AuthConfig) ActiveTokenWithRefresh(hostname string) (gh.Credential, gh.
 		return credential, gh.RefreshStatusInapplicable, err
 	}
 	return c.refreshCredentialForUser(hostname, user, credential)
+}
+
+// gcmCredential resolves the credential for hostname from Git Credential Manager. Environment variables, the config
+// file, and gh's keyring entries are never consulted, and there is no fallback to them.
+func (c *AuthConfig) gcmCredential(hostname string) (gh.Credential, error) {
+	provider := c.credentials
+	if provider == nil {
+		provider = gcm.Default()
+	}
+	cred, err := provider.Get(context.Background(), hostname)
+	if err != nil {
+		return gh.Credential{Source: gcm.SourceName}, err
+	}
+	return gh.Credential{Source: gcm.SourceName, Token: cred.Password}, nil
 }
 
 // HasActiveToken returns true when a token for the hostname is present.
@@ -406,6 +437,10 @@ func (c *AuthConfig) HasEnvToken() bool {
 			return true
 		}
 	}
+	if !c.legacyStore {
+		// Environment variables are not a credential source.
+		return false
+	}
 	// TODO: This is _extremely_ knowledgeable about the implementation of TokenFromEnvOrConfig
 	// It has to use a hostname that is not going to be found in the hosts so that it
 	// can guarantee that tokens will only be returned from a set env var.
@@ -425,6 +460,9 @@ func (c *AuthConfig) SetActiveToken(token, source string) {
 // TokenFromKeyring will retrieve the auth token for the given hostname,
 // only searching in encrypted storage.
 func (c *AuthConfig) TokenFromKeyring(hostname string) (string, error) {
+	if !c.legacyStore {
+		return "", errors.New("gh keyring credentials are not used; credentials are managed by Git Credential Manager")
+	}
 	return keyring.Get(keyringServiceName(hostname), "")
 }
 
@@ -437,6 +475,9 @@ func (c *AuthConfig) TokenFromKeyring(hostname string) (string, error) {
 func (c *AuthConfig) TokenFromKeyringForUser(hostname, username string) (string, error) {
 	if username == "" {
 		return "", errors.New("username cannot be blank")
+	}
+	if !c.legacyStore {
+		return "", errors.New("gh keyring credentials are not used; credentials are managed by Git Credential Manager")
 	}
 
 	return keyring.Get(keyringServiceName(hostname), username)
@@ -451,6 +492,10 @@ func (c *AuthConfig) ActiveUser(hostname string) (string, error) {
 func (c *AuthConfig) Hosts() []string {
 	if c.hostsOverride != nil {
 		return c.hostsOverride()
+	}
+	if !c.legacyStore {
+		// The hosts gh can authenticate to are the approved GitHub hosts.
+		return gcm.AllowedHosts()
 	}
 	return ghauth.KnownHosts()
 }
@@ -482,6 +527,11 @@ func (c *AuthConfig) APIHostForHost(host string) (string, bool) {
 // first match in lexical Hosts order.
 func (c *AuthConfig) HostForAPIHost(apiHost string) (string, bool) {
 	if apiHost == "" {
+		return "", false
+	}
+	// An api_host is only honoured for credential lookup when it is itself an approved host, so an edited api_host
+	// cannot redirect a credential to another server.
+	if !c.legacyStore && !gcm.IsAllowedHost(ghauth.NormalizeHostname(apiHost)) {
 		return "", false
 	}
 	hosts := slices.Clone(c.Hosts())
@@ -743,6 +793,10 @@ func (c *AuthConfig) setActiveCredential(hostname, user string) (bool, error) {
 }
 
 func (c *AuthConfig) UsersForHost(hostname string) []string {
+	if !c.legacyStore {
+		// Accounts are managed by Git Credential Manager, not by gh.
+		return nil
+	}
 	users, err := c.cfg.Keys([]string{hostsKey, hostname, usersKey})
 	if err != nil {
 		return nil
@@ -761,6 +815,9 @@ func (c *AuthConfig) UsersForHost(hostname string) []string {
 // setActiveCredential so activation and resolution always agree on which credential is current, even in the mixed
 // state that should never occur because logging in with one kind removes the other.
 func (c *AuthConfig) TokenForUser(hostname, user string) (gh.Credential, error) {
+	if !c.legacyStore {
+		return gh.Credential{Source: gcm.SourceName}, errors.New("per-user credentials are managed by Git Credential Manager")
+	}
 	if token, err := keyring.Get(keyringServiceName(hostname), user); err == nil {
 		return gh.Credential{Source: gh.TokenSourceKeyring, Token: token}, nil
 	}

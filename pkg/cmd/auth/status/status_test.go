@@ -43,13 +43,6 @@ func Test_NewCmdStatus(t *testing.T) {
 			},
 		},
 		{
-			name: "show token",
-			cli:  "--show-token",
-			wants: StatusOptions{
-				ShowToken: true,
-			},
-		},
-		{
 			name: "active",
 			cli:  "--active",
 			wants: StatusOptions{
@@ -93,6 +86,28 @@ func Test_NewCmdStatus(t *testing.T) {
 			assert.Equal(t, tt.wants.ShowToken, gotOpts.ShowToken)
 			assert.Equal(t, tt.wants.Active, gotOpts.Active)
 			assert.Equal(t, tt.wants.NoRefresh, gotOpts.NoRefresh)
+		})
+	}
+}
+
+func Test_NewCmdStatus_showTokenDisabled(t *testing.T) {
+	for _, cli := range []string{"--show-token", "-t", "--json hosts --show-token"} {
+		t.Run(cli, func(t *testing.T) {
+			argv, err := shlex.Split(cli)
+			require.NoError(t, err)
+
+			cmd := NewCmdStatus(&cmdutil.Factory{}, func(opts *StatusOptions) error {
+				t.Fatal("status must not run when a token is requested")
+				return nil
+			})
+			cmd.Flags().BoolP("help", "x", false, "")
+			cmd.SetArgs(argv)
+			cmd.SetIn(&bytes.Buffer{})
+			cmd.SetOut(&bytes.Buffer{})
+			cmd.SetErr(&bytes.Buffer{})
+
+			_, err = cmd.ExecuteC()
+			require.EqualError(t, err, "--show-token is disabled: credentials are managed by Git Credential Manager")
 		})
 	}
 }

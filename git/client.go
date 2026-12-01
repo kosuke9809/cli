@@ -131,27 +131,15 @@ func CredentialPatternFromHost(host string) CredentialPattern {
 	}
 }
 
-// AuthenticatedCommand is a wrapper around Command that included configuration to use gh
-// as the credential helper for git.
+// AuthenticatedCommand is a wrapper around Command for git operations that need credentials.
+//
+// In this fork gh is not a git credential helper: git authenticates with the credential helpers the user configured,
+// which is expected to be Git Credential Manager, so no credential.helper overrides are injected. The pattern is
+// still validated to keep the upstream call contract.
 func (c *Client) AuthenticatedCommand(ctx context.Context, credentialPattern CredentialPattern, args ...string) (*Command, error) {
-	if c.GhPath == "" {
-		// Assumes that gh is in PATH.
-		c.GhPath = "gh"
-	}
-	credHelper := fmt.Sprintf("!%q auth git-credential", c.GhPath)
-
-	var preArgs []string
 	if credentialPattern == disallowedCredentialPattern {
 		return nil, fmt.Errorf("empty credential pattern is not allowed unless provided explicitly")
-	} else if credentialPattern == AllMatchingCredentialsPattern {
-		preArgs = []string{"-c", "credential.helper="}
-		preArgs = append(preArgs, "-c", fmt.Sprintf("credential.helper=%s", credHelper))
-	} else {
-		preArgs = []string{"-c", fmt.Sprintf("credential.%s.helper=", credentialPattern.pattern)}
-		preArgs = append(preArgs, "-c", fmt.Sprintf("credential.%s.helper=%s", credentialPattern.pattern, credHelper))
 	}
-
-	args = append(preArgs, args...)
 	return c.Command(ctx, args...)
 }
 

@@ -143,7 +143,11 @@ func NewCmdRoot(f *cmdutil.Factory, telemetry ghtelemetry.InvocationRecorder, ve
 	cmd.AddCommand(gistCmd.NewCmdGist(f))
 	cmd.AddCommand(gpgKeyCmd.NewCmdGPGKey(f))
 	cmd.AddCommand(completionCmd.NewCmdCompletion(f.IOStreams))
-	cmd.AddCommand(extensionCmd.NewCmdExtension(f))
+	if extensionsEnabled {
+		cmd.AddCommand(extensionCmd.NewCmdExtension(f))
+	} else {
+		cmd.AddCommand(disableCommandTree(extensionCmd.NewCmdExtension(f), "extensions are not permitted until they pass a security review"))
+	}
 	cmd.AddCommand(eventCmd.NewCmdEvent(f))
 	cmd.AddCommand(searchCmd.NewCmdSearch(f))
 	cmd.AddCommand(secretCmd.NewCmdSecret(f))
@@ -195,6 +199,9 @@ func NewCmdRoot(f *cmdutil.Factory, telemetry ghtelemetry.InvocationRecorder, ve
 	// Extensions
 	em := f.ExtensionManager
 	for _, e := range em.List() {
+		if !extensionsEnabled {
+			break
+		}
 		extensionCmd := NewCmdExtension(io, em, e, nil)
 		// Don't register an extension command if it would
 		// conflict with a core command.
@@ -244,6 +251,9 @@ func NewCmdRoot(f *cmdutil.Factory, telemetry ghtelemetry.InvocationRecorder, ve
 	// GitHub-owned extensions when invoked. Registered after real extensions
 	// and aliases so that both take priority over stubs.
 	for i := range extensions.OfficialExtensions {
+		if !extensionsEnabled {
+			break
+		}
 		ext := &extensions.OfficialExtensions[i]
 		if _, _, err := cmd.Find([]string{ext.Name}); err == nil {
 			continue

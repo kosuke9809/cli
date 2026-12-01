@@ -17,7 +17,7 @@ import (
 func NewCmdAuth(f *cmdutil.Factory, telemetry ghtelemetry.InvocationRecorder) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "auth <command>",
-		Short:   "Authenticate gh and git with GitHub",
+		Short:   "Show authentication state (credentials are managed by Git Credential Manager)",
 		GroupID: "core",
 	}
 
@@ -34,6 +34,8 @@ func NewCmdAuth(f *cmdutil.Factory, telemetry ghtelemetry.InvocationRecorder) *c
 	cmd.AddCommand(authSetupGitCmd.NewCmdSetupGit(f, nil))
 	cmd.AddCommand(authTokenCmd.NewCmdToken(f, nil))
 	cmd.AddCommand(authSwitchCmd.NewCmdSwitch(f, nil))
+
+	disableByPolicy(cmd)
 
 	cmdutil.DisableTelemetryForSubcommands(cmd)
 

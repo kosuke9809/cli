@@ -2,6 +2,7 @@ package get
 
 import (
 	"bytes"
+	"errors"
 	"testing"
 
 	"github.com/cli/cli/v2/internal/config"
@@ -116,6 +117,20 @@ func Test_getRun(t *testing.T) {
 				Config: config.NewMockConfig(),
 			},
 			err: nonExistentKeyError{key: "non-existent"},
+		},
+		{
+			name: "oauth_token is never printed",
+			input: &GetOptions{
+				Hostname: "github.com",
+				Key:      "oauth_token",
+				Config: func() gh.Config {
+					cfg := config.NewMockConfig()
+					cfg.Set("github.com", "oauth_token", "gho_DUMMY")
+					cfg.Authentication().SetActiveToken("gho_DUMMY", "oauth_token")
+					return cfg
+				}(),
+			},
+			err: errors.New(`reading "oauth_token" is disabled: credentials are managed by Git Credential Manager`),
 		},
 	}
 
