@@ -3,6 +3,8 @@
 このフォークは、認証情報の取得元を Git Credential Manager（GCM）に限定し、CLI の標準機能による認証情報の出力・保存を無効化した `gh` です。
 設計書「GCM対応 GitHub CLI 設計書」の実装であり、アップストリームとの差分を最小に保つことを優先しています。
 
+導入手順は [macOS 向け導入手順](gcm-fork-install-macos.md) を参照してください。
+
 ## 認証情報の取得
 
 - 認証情報は `git credential-manager get` を Git Credential Helper Protocol（`protocol=https` / `host=<host>`）で呼び出して取得します（`internal/credential/gcm`）。
