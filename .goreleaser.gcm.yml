@@ -1,0 +1,65 @@
+# GoReleaser configuration for the Git Credential Manager fork of gh.
+#
+# Kept separate from the upstream .goreleaser.yml so upstream changes merge without conflicts.
+# Used by .github/workflows/gcm-release.yml. See docs/gcm-fork-release.md.
+#
+# Required environment:
+#   GCM_ALLOWED_HOSTS  comma-separated approved GitHub hosts embedded in the binary, e.g. "github.com"
+
+version: 2
+
+project_name: gh
+
+release:
+  # Tags look like v2.83.0-gcm.1. Mark them as full releases so that
+  # releases/latest/download/... resolves to them.
+  prerelease: false
+  draft: false
+  name_template: "GitHub CLI (GCM) {{ .Version }}"
+  extra_files:
+    - glob: ./script/install-gcm.sh
+
+before:
+  hooks:
+    - make manpages GH_VERSION={{ .Version }}
+
+builds:
+  - id: gh
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    env:
+      # Static binaries run on any Linux base image (glibc or musl).
+      - CGO_ENABLED=0
+    hooks:
+      pre:
+        # Embed third-party license notices, as the upstream release does.
+        - cmd: bash ./script/licenses {{ .Os }} {{ .Arch }}
+          output: true
+    binary: bin/gh
+    main: ./cmd/gh
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/cli/cli/v2/internal/build.Version={{ .Version }}
+      - -X github.com/cli/cli/v2/internal/build.Date={{ time "2006-01-02" }}
+      - -X github.com/cli/cli/v2/internal/credential/gcm.allowedHosts={{ .Env.GCM_ALLOWED_HOSTS }}
+
+archives:
+  - id: gh
+    ids: [gh]
+    # No version in the name, so releases/latest/download/gh_<os>_<arch>.tar.gz always points at the latest
+    # release and install-gcm.sh needs no API call to find it.
+    name_template: "gh_{{ .Os }}_{{ .Arch }}"
+    wrap_in_directory: true
+    formats: [tar.gz]
+    files:
+      - LICENSE
+      - ./share/man/man1/gh*.1
+
+checksum:
+  name_template: "checksums.txt"
+  algorithm: sha256
+
+changelog:
+  disable: true

@@ -3,7 +3,13 @@
 社内フォーク版 `gh`（認証情報を Git Credential Manager からのみ取得する版）を macOS に導入する手順です。
 フォークの仕様は [gcm-fork.md](gcm-fork.md) を参照してください。
 
-現時点では配布用バイナリがないため、ソースからビルドします。
+リリース済みのバイナリを使う場合は、手順 1 から 3 を済ませたあと、手順 4 の代わりに次の 1 行でインストールできます（詳細は [リリースとインストール](gcm-fork-release.md)）。
+
+```sh
+curl -fsSL https://github.com/kosuke9809/cli/releases/latest/download/install-gcm.sh | GH_GCM_INSTALL_DIR="$HOME/.local/bin" sh
+```
+
+以下は、ソースからビルドする手順です。
 
 ## 前提
 
