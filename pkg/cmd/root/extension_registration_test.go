@@ -20,6 +20,8 @@ func TestNewCmdRoot_ExtensionRegistration(t *testing.T) {
 		extensions     []string
 		wantRegistered []string
 		wantSkipped    []string
+		// wantDisabled are installed extensions that are not registered because extensions are disabled by policy.
+		wantDisabled []string
 	}{
 		{
 			name:           "extension conflicts with core command 'copilot'",
@@ -31,7 +33,8 @@ func TestNewCmdRoot_ExtensionRegistration(t *testing.T) {
 			name:           "extension does not conflict with any core command",
 			extensions:     []string{"my-custom-extension"},
 			wantSkipped:    []string{},
-			wantRegistered: []string{"my-custom-extension"},
+			wantRegistered: []string{},
+			wantDisabled:   []string{"my-custom-extension"},
 		},
 		{
 			name:           "extension that conflicts with a core command's alias",
@@ -43,7 +46,8 @@ func TestNewCmdRoot_ExtensionRegistration(t *testing.T) {
 			name:           "multiple extensions with some conflicts",
 			extensions:     []string{"pr", "custom-ext", "issue", "another-ext"},
 			wantSkipped:    []string{"pr", "issue"},
-			wantRegistered: []string{"custom-ext", "another-ext"},
+			wantRegistered: []string{},
+			wantDisabled:   []string{"custom-ext", "another-ext"},
 		},
 	}
 
@@ -95,6 +99,13 @@ func TestNewCmdRoot_ExtensionRegistration(t *testing.T) {
 				assert.NoError(t, findErr, "extension %q should be found", extName)
 				assert.NotNil(t, foundCmd, "extension %q should exist", extName)
 				assert.Equal(t, "extension", foundCmd.GroupID, "command %q should be extension command", extName)
+			}
+
+			for _, extName := range tt.wantDisabled {
+				foundCmd, _, _ := cmd.Find([]string{extName})
+				if foundCmd != nil {
+					assert.NotEqual(t, "extension", foundCmd.GroupID, "extension %q must not be registered", extName)
+				}
 			}
 		})
 	}

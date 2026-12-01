@@ -25,7 +25,6 @@ import (
 	"github.com/cli/cli/v2/internal/gh/ghtelemetry"
 	"github.com/cli/cli/v2/internal/telemetry"
 	"github.com/cli/cli/v2/internal/update"
-	"github.com/cli/cli/v2/pkg/cmd/auth/shared"
 	"github.com/cli/cli/v2/pkg/cmd/factory"
 	"github.com/cli/cli/v2/pkg/cmd/root"
 	"github.com/cli/cli/v2/pkg/cmdutil"
@@ -235,7 +234,7 @@ func Main() exitCode {
 
 		var httpErr api.HTTPError
 		if errors.As(err, &httpErr) && httpErr.StatusCode == 401 {
-			authCommand := "gh auth login"
+			authCommand := "git credential-manager github login"
 			if cfg, cfgErr := cmdFactory.Config(); cfgErr == nil {
 				authCommand = authRecoveryCommand(cfg, httpErr)
 			}
@@ -333,18 +332,14 @@ func printError(out io.Writer, cs *iostreams.ColorScheme, err error, cmd *cobra.
 	}
 }
 
-func authRecoveryCommand(cfg gh.Config, httpErr api.HTTPError) string {
-	if httpErr.RequestURL == nil {
-		return "gh auth login"
+// authRecoveryCommand returns the command that re-authenticates the host of a failed request. Credentials are
+// managed by Git Credential Manager in this fork.
+func authRecoveryCommand(_ gh.Config, httpErr api.HTTPError) string {
+	hostname := "github.com"
+	if httpErr.RequestURL != nil {
+		hostname = ghauth.NormalizeHostname(httpErr.RequestURL.Hostname())
 	}
-
-	hostname := ghauth.NormalizeHostname(httpErr.RequestURL.Hostname())
-	cred := cfg.Authentication().ActiveToken(hostname)
-	if shared.AuthTokenRefreshable(cred.Token, cred.Source) {
-		return fmt.Sprintf("gh auth refresh -h %s", hostname)
-	}
-
-	return fmt.Sprintf("gh auth login -h %s", hostname)
+	return fmt.Sprintf("git credential-manager github login --url https://%s", hostname)
 }
 
 // printAuthWarnings writes each warning recorded by authCfg to w, prefixed with a warning icon.

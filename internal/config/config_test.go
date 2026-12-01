@@ -11,8 +11,10 @@ import (
 )
 
 func newTestConfig() *cfg {
+	c := ghConfig.ReadFromString("")
 	return &cfg{
-		cfg: ghConfig.ReadFromString(""),
+		cfg:  c,
+		auth: &AuthConfig{cfg: c, legacyStore: true},
 	}
 }
 

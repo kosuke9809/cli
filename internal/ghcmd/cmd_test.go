@@ -641,27 +641,27 @@ func Test_authRecoveryCommand(t *testing.T) {
 			token:      "gho_abc123",
 			source:     "oauth_token",
 			requestURL: "https://api.github.com/graphql",
-			want:       "gh auth refresh -h github.com",
+			want:       "git credential-manager github login --url https://github.com",
 		},
 		{
 			name:       "stored pat",
 			token:      "github_pat_abc123",
 			source:     "oauth_token",
 			requestURL: "https://api.github.com/graphql",
-			want:       "gh auth login -h github.com",
+			want:       "git credential-manager github login --url https://github.com",
 		},
 		{
 			name:       "env token",
 			token:      "gho_abc123",
 			source:     "GH_TOKEN",
 			requestURL: "https://api.github.com/graphql",
-			want:       "gh auth login -h github.com",
+			want:       "git credential-manager github login --url https://github.com",
 		},
 		{
 			name:   "missing request url",
 			token:  "gho_abc123",
 			source: "oauth_token",
-			want:   "gh auth login",
+			want:   "git credential-manager github login --url https://github.com",
 		},
 	}
 

@@ -75,9 +75,9 @@ func TestClientAuthenticatedCommandScopesCredentialHelperToAllHosts(t *testing.T
 	// When an authenticated command is created for all hosts
 	cmd, err := client.AuthenticatedCommand(t.Context(), AllMatchingCredentialsPattern, "fetch")
 
-	// Then existing helpers are cleared and gh receives credentials for every host
+	// Then no credential helper is injected, so git uses Git Credential Manager
 	require.NoError(t, err)
-	assert.Equal(t, []string{"path/to/git", "-c", "credential.helper=", "-c", `credential.helper=!"path/to/gh" auth git-credential`, "fetch"}, cmd.Args)
+	assert.Equal(t, []string{"path/to/git", "fetch"}, cmd.Args)
 }
 
 func TestClientAuthenticatedCommandScopesCredentialHelperToPattern(t *testing.T) {
@@ -90,9 +90,9 @@ func TestClientAuthenticatedCommandScopesCredentialHelperToPattern(t *testing.T)
 	// When an authenticated command is created for one credential pattern
 	cmd, err := client.AuthenticatedCommand(t.Context(), CredentialPattern{pattern: "https://github.com"}, "fetch")
 
-	// Then existing helpers are cleared and gh receives credentials only for that pattern
+	// Then no credential helper is injected, so git uses Git Credential Manager
 	require.NoError(t, err)
-	assert.Equal(t, []string{"path/to/git", "-c", "credential.https://github.com.helper=", "-c", `credential.https://github.com.helper=!"path/to/gh" auth git-credential`, "fetch"}, cmd.Args)
+	assert.Equal(t, []string{"path/to/git", "fetch"}, cmd.Args)
 }
 
 func TestClientAuthenticatedCommandDefaultsToGhOnPath(t *testing.T) {
@@ -102,9 +102,9 @@ func TestClientAuthenticatedCommandDefaultsToGhOnPath(t *testing.T) {
 	// When an authenticated command is created
 	cmd, err := client.AuthenticatedCommand(t.Context(), AllMatchingCredentialsPattern, "fetch")
 
-	// Then gh is resolved from PATH by the credential helper
+	// Then no credential helper is injected, so git uses Git Credential Manager
 	require.NoError(t, err)
-	assert.Equal(t, []string{"path/to/git", "-c", "credential.helper=", "-c", `credential.helper=!"gh" auth git-credential`, "fetch"}, cmd.Args)
+	assert.Equal(t, []string{"path/to/git", "fetch"}, cmd.Args)
 }
 
 func TestClientAuthenticatedCommandRejectsEmptyCredentialPattern(t *testing.T) {
@@ -1247,7 +1247,7 @@ func TestClientFetchUsesAuthenticatedCommand(t *testing.T) {
 
 	// Then Git clears existing helpers and scopes gh credentials to all hosts
 	require.NoError(t, err)
-	assert.Equal(t, []string{"path/to/git", "-c", "credential.helper=", "-c", `credential.helper=!"gh" auth git-credential`, "fetch", "origin", "trunk"}, gotArgs)
+	assert.Equal(t, []string{"path/to/git", "fetch", "origin", "trunk"}, gotArgs)
 }
 
 func TestClientPullFastForwardsCurrentBranch(t *testing.T) {
@@ -1315,7 +1315,7 @@ func TestClientPullUsesAuthenticatedFastForwardOnlyCommand(t *testing.T) {
 
 	// Then Git clears existing helpers, scopes gh credentials, and requires a fast-forward
 	require.NoError(t, err)
-	assert.Equal(t, []string{"path/to/git", "-c", "credential.helper=", "-c", `credential.helper=!"gh" auth git-credential`, "pull", "--ff-only", "origin", "trunk"}, gotArgs)
+	assert.Equal(t, []string{"path/to/git", "pull", "--ff-only", "origin", "trunk"}, gotArgs)
 }
 
 func TestClientPushCreatesRemoteBranchAndUpstream(t *testing.T) {
@@ -1363,7 +1363,7 @@ func TestClientPushUsesAuthenticatedUpstreamCommand(t *testing.T) {
 
 	// Then Git clears existing helpers, scopes gh credentials, and sets the upstream
 	require.NoError(t, err)
-	assert.Equal(t, []string{"path/to/git", "-c", "credential.helper=", "-c", `credential.helper=!"gh" auth git-credential`, "push", "--set-upstream", "origin", "trunk"}, gotArgs)
+	assert.Equal(t, []string{"path/to/git", "push", "--set-upstream", "origin", "trunk"}, gotArgs)
 }
 
 func TestClientCloneCreatesWorkingRepositoryInModifiedRepoDir(t *testing.T) {
@@ -1455,7 +1455,7 @@ func TestClientCloneUsesHostScopedAuthenticatedCommand(t *testing.T) {
 
 	// Then Git clears existing helpers and scopes gh credentials to the repository host
 	require.NoError(t, err)
-	assert.Equal(t, []string{"path/to/git", "-c", "credential.https://github.com.helper=", "-c", `credential.https://github.com.helper=!"gh" auth git-credential`, "clone", "https://github.com/cli/cli"}, gotArgs)
+	assert.Equal(t, []string{"path/to/git", "clone", "https://github.com/cli/cli"}, gotArgs)
 }
 
 func TestParseCloneArgs(t *testing.T) {

@@ -42,18 +42,12 @@ var HelpTopics = []helpTopic{
 		name:  "environment",
 		short: "Environment variables that can be used with gh",
 		long: heredoc.Docf(`
-			%[1]sGH_TOKEN%[1]s, %[1]sGITHUB_TOKEN%[1]s (in order of precedence): an authentication token that will be used when
-			a command targets %[1]sgithub.com%[1]s, a subdomain of %[1]sghe.com%[1]s, or %[1]sgithub.localhost%[1]s. Setting this avoids
-			being prompted to authenticate and takes precedence over previously stored credentials.
-
-			%[1]sGH_ENTERPRISE_TOKEN%[1]s, %[1]sGITHUB_ENTERPRISE_TOKEN%[1]s (in order of precedence): an authentication
-			token that will be used when a command targets a GitHub Enterprise Server host. %[1]sgh%[1]s treats any host other
-			than %[1]sgithub.com%[1]s, a subdomain of %[1]sghe.com%[1]s, or %[1]sgithub.localhost%[1]s as a GitHub Enterprise Server host.
+			%[1]sGH_TOKEN%[1]s, %[1]sGITHUB_TOKEN%[1]s, %[1]sGH_ENTERPRISE_TOKEN%[1]s, %[1]sGITHUB_ENTERPRISE_TOKEN%[1]s: ignored.
+			This build of %[1]sgh%[1]s obtains credentials only from Git Credential Manager.
 
 			%[1]sGH_HOST%[1]s: specify the GitHub hostname for commands where a hostname has not been provided, or
-			cannot be inferred from the context of a local Git repository. If this host was previously
-			authenticated with, the stored credentials will be used. Otherwise, setting %[1]sGH_TOKEN%[1]s or
-			%[1]sGH_ENTERPRISE_TOKEN%[1]s is required, depending on the targeted host.
+			cannot be inferred from the context of a local Git repository. Credentials are only requested for
+			approved GitHub hosts.
 
 			%[1]sGH_REPO%[1]s: specify the GitHub repository in the %[1]s[HOST/]OWNER/REPO%[1]s format for commands
 			that otherwise operate on a local repository.

@@ -53,14 +53,9 @@ func NewCmdConfigGet(f *cmdutil.Factory, runF func(*GetOptions) error) *cobra.Co
 }
 
 func getRun(opts *GetOptions) error {
-	// search keyring storage when fetching the `oauth_token` value
-	if opts.Hostname != "" && opts.Key == "oauth_token" {
-		token := opts.Config.Authentication().ActiveToken(opts.Hostname).Token
-		if token == "" {
-			return errors.New(`could not find key "oauth_token"`)
-		}
-		fmt.Fprintf(opts.IO.Out, "%s\n", token)
-		return nil
+	// Credentials are managed by Git Credential Manager and are never printed.
+	if opts.Key == "oauth_token" {
+		return errors.New(`reading "oauth_token" is disabled: credentials are managed by Git Credential Manager`)
 	}
 
 	optionalEntry := opts.Config.GetOrDefault(opts.Hostname, opts.Key)
