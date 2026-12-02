@@ -8,6 +8,14 @@ fi
 
 os=$1
 
+# This fork authenticates only through Git Credential Manager and ignores GH_TOKEN. CI runners have no GCM
+# credential, so the API calls these tests make cannot authenticate there. Skip them in this fork's CI; they still run
+# locally and in upstream cli/cli.
+if [ -n "${GITHUB_ACTIONS:-}" ] && [ "${GITHUB_REPOSITORY:-cli/cli}" != "cli/cli" ]; then
+  echo "Skipping \"gh attestation\" integration tests in ${GITHUB_REPOSITORY}: credentials come only from Git Credential Manager, which has no credential on CI runners."
+  exit 0
+fi
+
 # Get the root directory of the repository
 rootDir="$(git rev-parse --show-toplevel)"
 
