@@ -66,19 +66,11 @@ gh attestation verify gh_linux_amd64.tar.gz --repo kosuke9809/cli
 
 ## リリース手順（メンテナー向け）
 
-### 初回セットアップ
+### CI について
 
-リリース用ワークフローは `.github/gcm-release.yml` に置いてあります。
-有効にするには、ワークフロー権限を持つアカウントで `.github/workflows/gcm-release.yml` に移動してください。
-
-```sh
-git checkout trunk && git pull
-git mv .github/gcm-release.yml .github/workflows/gcm-release.yml
-git commit -m "Enable the GCM release workflow"
-git push origin trunk
-```
-
-GitHub の Web 画面で、ファイルを編集してパスを変更しても移動できます。
+このフォークは `GH_TOKEN` を認証に使わないため、アップストリームの `gh attestation` 統合テスト
+（`test/integration/attestation-cmd/run-all-tests.sh`）は CI では認証できません。
+フォークの GitHub Actions 上ではこのテストをスキップします。ローカルとアップストリーム（`cli/cli`）では従来どおり実行されます。
 
 ### タグの命名
 
