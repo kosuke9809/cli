@@ -130,9 +130,10 @@ var HelpTopics = []helpTopic{
 		name:  "telemetry",
 		short: "Information about telemetry in gh",
 		long: heredoc.Doc(`
-			gh collects telemetry to help us understand how the CLI is being used and to improve it.
+			Telemetry is disabled by default in this build of gh. To opt in, run
+			"gh config set telemetry enabled" or set GH_TELEMETRY=enabled.
 
-			To learn more about what data is collected, how it is used, and how to opt out, see:
+			To learn more about what data is collected and how it is used, see:
 			<https://cli.github.com/telemetry>
 		`),
 	},

@@ -1076,7 +1076,8 @@ var Options = []ConfigOption{
 	{
 		Key:           telemetryKey,
 		Description:   "whether telemetry is enabled, disabled, or logging",
-		DefaultValue:  "enabled",
+		// Disabled by default in this fork so that usage data is sent only when a user opts in.
+		DefaultValue:  "disabled",
 		AllowedValues: []string{"enabled", "disabled", "log"},
 		CurrentValue: func(c gh.Config, hostname string) string {
 			return c.Telemetry().Value

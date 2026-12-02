@@ -194,17 +194,18 @@ func TestTelemetry(t *testing.T) {
 
 		entry := c.Telemetry()
 
-		require.Equal(t, "enabled", entry.Value)
+		// Telemetry is opt-in in this fork.
+		require.Equal(t, "disabled", entry.Value)
 		require.Equal(t, gh.ConfigDefaultProvided, entry.Source)
 	})
 
 	t.Run("returns user configured value", func(t *testing.T) {
 		c := newTestConfig()
-		c.Set("", telemetryKey, "disabled")
+		c.Set("", telemetryKey, "enabled")
 
 		entry := c.Telemetry()
 
-		require.Equal(t, "disabled", entry.Value)
+		require.Equal(t, "enabled", entry.Value)
 		require.Equal(t, gh.ConfigUserProvided, entry.Source)
 	})
 

@@ -48,6 +48,7 @@ GO_LDFLAGS="-X github.com/cli/cli/v2/internal/credential/gcm.allowedHosts=github
 | `gh auth status` | GCM の認証情報で提供。`--show-token` はエラー。トークンはマスク表示、JSON 出力には含めない |
 | `gh extension`（全サブコマンド） | エラー。インストール済み拡張機能・公式拡張スタブは登録しない |
 | `gh config get oauth_token` | エラー |
+| テレメトリ | 既定で無効（`gh config set telemetry enabled` または `GH_TELEMETRY=enabled` で有効化） |
 | `GH_TOKEN` などのトークン環境変数 | 無視 |
 | Git 操作（`gh repo clone`、`gh pr checkout` など） | `gh` を credential helper として注入せず、ユーザーの Git 設定（GCM）をそのまま使用 |
 
