@@ -1,0 +1,88 @@
+# Release workflow for the Git Credential Manager fork of gh.
+#
+# SETUP: move this file to .github/workflows/gcm-release.yml to enable it. It is kept here because the automation
+# that added it may not create workflow files. See "初回セットアップ" in docs/gcm-fork-release.md.
+#
+# Pushing a tag such as v2.83.0-gcm.1 runs the tests, checks that the credential restrictions are still in place,
+# and publishes Linux and macOS archives, checksums.txt, and install-gcm.sh to GitHub Releases.
+# See docs/gcm-fork-release.md.
+name: GCM Release
+
+on:
+  push:
+    tags:
+      - "v*-gcm.*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: "go.mod"
+      - name: Run tests
+        run: go test ./...
+      - name: Check credential restrictions in the built binary
+        env:
+          GH_TOKEN: ghp_ENV_TOKEN_MUST_BE_IGNORED
+          GH_CONFIG_DIR: ${{ runner.temp }}/gh-config
+        run: |
+          make
+          for args in "auth token" "auth login --with-token" "auth refresh" "auth setup-git" \
+                      "auth git-credential get" "extension list" "config get oauth_token -h github.com"; do
+            if out="$(./bin/gh $args </dev/null 2>&1)"; then
+              echo "::error::gh $args succeeded but must be disabled"
+              exit 1
+            fi
+            case "$out" in
+              *disabled*) echo "ok: gh $args -> $out" ;;
+              *) echo "::error::gh $args failed without the policy message: $out"; exit 1 ;;
+            esac
+          done
+          if ./bin/gh auth status --show-token >/dev/null 2>&1; then
+            echo "::error::gh auth status --show-token must be rejected"
+            exit 1
+          fi
+
+  release:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: "go.mod"
+      - name: Install GoReleaser
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: v2.13.1
+          install-only: true
+      - name: Build and publish release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Approved hosts embedded in the binaries. Set the GCM_ALLOWED_HOSTS repository variable to change them.
+          GCM_ALLOWED_HOSTS: ${{ vars.GCM_ALLOWED_HOSTS || 'github.com' }}
+        run: goreleaser release --clean --config .goreleaser.gcm.yml
+      - name: Attest release artifacts
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: "dist/gh_*.tar.gz"
+          create-storage-record: false
